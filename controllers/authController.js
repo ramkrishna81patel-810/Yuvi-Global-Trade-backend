@@ -4,6 +4,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const transporter = require("../config/email");
 const crypto = require("crypto");
+
 const registerUser = async (req, res) => {
     try {
         const { name, email, number, password } = req.body;
@@ -11,6 +12,7 @@ const registerUser = async (req, res) => {
         if (!name || !email || !number || !password) {
             return res.status(400).json({
                 success: false,
+                status: 400,
                 message: "All fields are required"
             });
         }
@@ -22,6 +24,7 @@ const registerUser = async (req, res) => {
         if (existingUser) {
             return res.status(409).json({
                 success: false,
+                status: 409,
                 message: "Email already registered"
             });
         }
@@ -30,13 +33,14 @@ const registerUser = async (req, res) => {
 
         const newUser = await User.create({
             name,
-            email,
+            email: email.toLowerCase().trim(),
             number,
             password: hashedPassword
         });
 
-        res.status(201).json({
+        return res.status(201).json({
             success: true,
+            status: 201,
             message: "Registration successful",
             data: {
                 id: newUser._id,
@@ -49,26 +53,28 @@ const registerUser = async (req, res) => {
     } catch (error) {
         console.error("Register Error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
+            status: 500,
             message: "Internal Server Error"
         });
     }
 };
 
+
+
 const loginUser = async (req, res) => {
     try {
         const { email, password } = req.body;
 
-        // Check required fields
         if (!email || !password) {
             return res.status(400).json({
                 success: false,
+                status: 400,
                 message: "Email and password are required"
             });
         }
 
-        // Find user by email
         const user = await User.findOne({
             email: email.toLowerCase().trim()
         });
@@ -76,11 +82,11 @@ const loginUser = async (req, res) => {
         if (!user) {
             return res.status(401).json({
                 success: false,
+                status: 401,
                 message: "Invalid email or password"
             });
         }
 
-        // Verify password
         const isPasswordMatch = await bcrypt.compare(
             password,
             user.password
@@ -89,26 +95,22 @@ const loginUser = async (req, res) => {
         if (!isPasswordMatch) {
             return res.status(401).json({
                 success: false,
+                status: 401,
                 message: "Invalid email or password"
             });
         }
 
-        // Generate JWT Token
         const token = jwt.sign(
-            {
-                id: user._id
-            },
+            { id: user._id },
             process.env.JWT_SECRET,
-            {
-                expiresIn: "1d"
-            }
+            { expiresIn: "1d" }
         );
 
-        // Success Response
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
+            status: 200,
             message: "Login successful",
-            token: token,
+            token,
             data: {
                 id: user._id,
                 name: user.name,
@@ -120,12 +122,14 @@ const loginUser = async (req, res) => {
     } catch (error) {
         console.error("Login Error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
+            status: 500,
             message: "Internal Server Error"
         });
     }
 };
+
 
 
 const forgotPassword = async (req, res) => {
@@ -165,6 +169,8 @@ const forgotPassword = async (req, res) => {
         user.resetOtpHash = otpHash;
 
         // OTP expiry - 5 minutes
+
+        
         user.resetOtpExpires = new Date(
             Date.now() + 5 * 60 * 1000
         );
