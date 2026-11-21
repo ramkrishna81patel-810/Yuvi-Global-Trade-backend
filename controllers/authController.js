@@ -170,7 +170,7 @@ const forgotPassword = async (req, res) => {
 
         // OTP expiry - 5 minutes
 
-        
+
         user.resetOtpExpires = new Date(
             Date.now() + 5 * 60 * 1000
         );
@@ -224,8 +224,28 @@ const forgotPassword = async (req, res) => {
 };
 
 
+const getAllUsers = async (req, res) => {
+    try {
+        const users = await User.find();
+
+        res.status(200).json({
+            success: true,
+            data: users
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+
+
 module.exports = {
     registerUser,
     loginUser,
-    forgotPassword
+    forgotPassword,
+    getAllUsers
 };
