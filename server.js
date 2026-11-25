@@ -1,11 +1,11 @@
 
 const express = require("express");
 const cors = require("cors");
-require("dotenv").config(); 
+require("dotenv").config();
 
 const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
-
+const productRouter = require('./routes/ProductRoutes')
 const app = express();
 
 // Middleware
@@ -15,6 +15,7 @@ app.use(express.urlencoded({ extended: true }));
 
 // Routes
 app.use("/api/auth", authRoutes);
+app.use('/api/product', productRouter)
 
 // Home API
 app.get("/", (req, res) => {
