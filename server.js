@@ -7,12 +7,16 @@ const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const productRouter = require('./routes/ProductRoutes')
 const app = express();
+const path = require("path");
 
 // Middleware
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
+app.use(
+    "/uploads",
+    express.static(path.join(__dirname, "uploads"))
+);
 // Routes
 app.use("/api/auth", authRoutes);
 app.use('/api/product', productRouter)

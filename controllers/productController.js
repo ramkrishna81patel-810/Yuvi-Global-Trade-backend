@@ -3,7 +3,15 @@ const Product = require("../models/Product");
 
 const addProduct = async (req, res) => {
     try {
-        const product = await Product.create(req.body);
+
+        console.log("BODY:", req.body);
+        console.log("FILE:", req.file);
+        const product = await Product.create({
+            ...req.body,
+            image: req.file
+                ? `/uploads/products/${req.file.filename}`
+                : "",
+        });
 
         res.status(201).json({
             success: true,
@@ -12,10 +20,12 @@ const addProduct = async (req, res) => {
         });
 
     } catch (error) {
+
         res.status(400).json({
             success: false,
             message: error.message,
         });
+
     }
 };
 
