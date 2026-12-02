@@ -8,6 +8,9 @@ const authRoutes = require("./routes/authRoutes");
 const productRouter = require('./routes/ProductRoutes')
 const app = express();
 const path = require("path");
+const quoteRouter = require("./routes/quoteRoutes");
+const enquiryRouter = require("./routes/enquiryRoutes");
+const customerRouter = require("./routes/customerRoutes");
 
 // Middleware
 app.use(cors());
@@ -20,6 +23,9 @@ app.use(
 // Routes
 app.use("/api/auth", authRoutes);
 app.use('/api/product', productRouter)
+app.use('/api/quote', quoteRouter)
+app.use('/api/enquiry', enquiryRouter)
+app.use('/api/customer', customerRouter)
 
 // Home API
 app.get("/", (req, res) => {

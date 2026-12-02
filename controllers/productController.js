@@ -10,9 +10,8 @@ const addProduct = async (req, res) => {
             ...req.body,
             image: req.file
                 ? `/uploads/products/${req.file.filename}`
-                : "",
+                : ""
         });
-
         res.status(201).json({
             success: true,
             message: "Product added successfully",
@@ -28,8 +27,6 @@ const addProduct = async (req, res) => {
 
     }
 };
-
-
 
 const getAllProducts = async (req, res) => {
     try {
@@ -54,6 +51,7 @@ const getAllProducts = async (req, res) => {
             },
             data: products,
         });
+
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -90,12 +88,19 @@ const updateProduct = async (req, res) => {
     try {
         const product = await Product.findByIdAndUpdate(
             req.params.id,
-            req.body,
+            {
+                ...req.body,
+
+                ...(req.file && {
+                    image: `/uploads/products/${req.file.filename}`
+                })
+            },
             {
                 new: true,
                 runValidators: true,
             }
         );
+
 
         if (!product) {
             return res.status(404).json({
@@ -179,11 +184,30 @@ const searchProducts = async (req, res) => {
         });
     }
 };
+
+const deleteAllProducts = async (req, res) => {
+    try {
+        const result = await Product.deleteMany({});
+
+        res.status(200).json({
+            success: true,
+            message: "All products deleted successfully",
+            deletedCount: result.deletedCount
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
 module.exports = {
     addProduct,
     getAllProducts,
     updateProduct,
     deleteProduct,
     getProductById,
-    searchProducts
+    searchProducts,
+    deleteAllProducts
 }
