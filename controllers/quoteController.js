@@ -1,71 +1,96 @@
 
-const Quote = require("../models/Quote");
-const Enquiry = require("../models/Enquiry");
+const mongoose = require("mongoose");
 
-// ADD QUOTE
+const Quote = require("../models/Quote");
+const QuoteRequest = require("../models/QuoteRequest");
+
+// ADMIN: Create Quotation
 const addQuote = async (req, res) => {
     try {
         const {
-            enquiryId,
+            quoteRequestId,
             unitPrice,
             currency,
             notes,
             validUntil
         } = req.body;
 
-        // 1. Validate enquiry ID
-        if (!enquiryId || !enquiryId.match(/^[0-9a-fA-F]{24}$/)) {
+        if (!quoteRequestId || unitPrice === undefined) {
             return res.status(400).json({
                 success: false,
-                message: "Valid enquiry ID is required"
+                message: "Quote request ID and unit price are required"
             });
         }
 
-        // 2. Validate unit price
-        if (
-            unitPrice === undefined ||
-            !Number.isFinite(Number(unitPrice)) ||
-            Number(unitPrice) < 0
-        ) {
+        if (!mongoose.Types.ObjectId.isValid(quoteRequestId)) {
             return res.status(400).json({
                 success: false,
-                message: "Valid unit price is required"
+                message: "Invalid quote request ID"
             });
         }
 
-        // 3. Find enquiry
-        const enquiry = await Enquiry.findById(enquiryId);
+        if (!Number.isFinite(Number(unitPrice)) || Number(unitPrice) < 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid unit price"
+            });
+        }
 
-        if (!enquiry) {
+        const request = await QuoteRequest.findById(quoteRequestId);
+
+        if (!request) {
             return res.status(404).json({
                 success: false,
-                message: "Enquiry not found"
+                message: "Quote request not found"
             });
         }
 
-        // 4. Calculate total amount
-        const quantity = enquiry.quantity;
-        const price = Number(unitPrice);
-        const totalAmount = quantity * price;
+        if (["Completed", "Cancelled"].includes(request.status)) {
+            return res.status(400).json({
+                success: false,
+                message: "This quote request is closed"
+            });
+        }
 
-        // 5. Create quote
+        const existingQuote = await Quote.findOne({ quoteRequestId });
+
+        if (existingQuote) {
+            return res.status(409).json({
+                success: false,
+                message: "Quotation already exists for this request"
+            });
+        }
+
+        if (validUntil && Number.isNaN(Date.parse(validUntil))) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid valid until date"
+            });
+        }
+
+        const totalAmount =
+            Number(unitPrice) * Number(request.quantity);
+
         const quote = await Quote.create({
-            enquiryId: enquiry._id,
-            customerId: enquiry.customerId,
-            productId: enquiry.productId,
-            quantity,
-            unitPrice: price,
+            quoteRequestId: request._id,
+            customerId: request.customerId,
+            productId: request.productId,
+            quantity: request.quantity,
+            unitPrice: Number(unitPrice),
             totalAmount,
             currency: currency || "INR",
             notes: notes || "",
-            validUntil: validUntil || undefined,
-            status: "Draft"
+            validUntil: validUntil || null
         });
+
+        request.status = "Quotation Created";
+        await request.save();
 
         return res.status(201).json({
             success: true,
-            message: "Quote created successfully",
-            quote
+            status: 201,
+            message: "Quotation created successfully",
+            data: quote
         });
 
     } catch (error) {
@@ -77,33 +102,18 @@ const addQuote = async (req, res) => {
 };
 
 
-// GET ALL QUOTES
+// ADMIN: Get All Quotations
 const getAllQuotes = async (req, res) => {
     try {
-        const page = Math.max(1, parseInt(req.query.page) || 1);
-        const limit = Math.max(1, Math.min(100, parseInt(req.query.limit) || 10));
-
-        const skip = (page - 1) * limit;
-
-        const totalQuotes = await Quote.countDocuments();
-
         const quotes = await Quote.find()
-            .populate("enquiryId")
-            .populate("customerId", "customerName companyName email mobile")
-            .populate("productId", "Productname category size price image")
-            .sort({ createdAt: -1 })
-            .skip(skip)
-            .limit(limit);
+            .populate("quoteRequestId")
+            .populate("customerId")
+            .populate("productId")
+            .sort({ createdAt: -1 });
 
         return res.status(200).json({
             success: true,
-            quotes,
-            pagination: {
-                totalQuotes,
-                currentPage: page,
-                totalPages: Math.ceil(totalQuotes / limit),
-                limit
-            }
+            data: quotes
         });
 
     } catch (error) {
@@ -115,33 +125,31 @@ const getAllQuotes = async (req, res) => {
 };
 
 
-// GET QUOTE BY ID
+// ADMIN: Get Quotation By ID
 const getQuoteById = async (req, res) => {
     try {
-        const { id } = req.params;
-
-        if (!id.match(/^[0-9a-fA-F]{24}$/)) {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid quote ID"
             });
         }
 
-        const quote = await Quote.findById(id)
-            .populate("enquiryId")
+        const quote = await Quote.findById(req.params.id)
+            .populate("quoteRequestId")
             .populate("customerId")
             .populate("productId");
 
         if (!quote) {
             return res.status(404).json({
                 success: false,
-                message: "Quote not found"
+                message: "Quotation not found"
             });
         }
 
         return res.status(200).json({
             success: true,
-            quote
+            data: quote
         });
 
     } catch (error) {
@@ -153,168 +161,49 @@ const getQuoteById = async (req, res) => {
 };
 
 
-// UPDATE QUOTE
-const updateQuote = async (req, res) => {
+// ADMIN: Update Quotation Status
+const updateQuoteStatus = async (req, res) => {
     try {
-        const { id } = req.params;
+        const { status } = req.body;
 
-        if (!id.match(/^[0-9a-fA-F]{24}$/)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid quote ID"
-            });
-        }
-
-        const allowedFields = [
-            "quantity",
-            "unitPrice",
-            "currency",
-            "notes",
-            "validUntil",
-            "status"
+        const allowedStatus = [
+            "Draft",
+            "Sent",
+            "Accepted",
+            "Rejected",
+            "Expired"
         ];
 
-        const updateData = {};
-
-        allowedFields.forEach((field) => {
-            if (req.body[field] !== undefined) {
-                updateData[field] = req.body[field];
-            }
-        });
-
-        if (Object.keys(updateData).length === 0) {
+        if (!allowedStatus.includes(status)) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide fields to update"
+                message: "Invalid quotation status"
             });
         }
 
-        // Validate quantity
-        if (updateData.quantity !== undefined) {
-            if (
-                !Number.isFinite(Number(updateData.quantity)) ||
-                Number(updateData.quantity) < 1
-            ) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Quantity must be at least 1"
-                });
-            }
+        const updateData = { status };
 
-            updateData.quantity = Number(updateData.quantity);
-        }
-
-        // Validate unit price
-        if (updateData.unitPrice !== undefined) {
-            if (
-                !Number.isFinite(Number(updateData.unitPrice)) ||
-                Number(updateData.unitPrice) < 0
-            ) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Unit price cannot be negative"
-                });
-            }
-
-            updateData.unitPrice = Number(updateData.unitPrice);
-        }
-
-        // Get existing quote
-        const existingQuote = await Quote.findById(id);
-
-        if (!existingQuote) {
-            return res.status(404).json({
-                success: false,
-                message: "Quote not found"
-            });
-        }
-
-        // Calculate total using updated values or existing values
-        const quantity = updateData.quantity !== undefined
-            ? updateData.quantity
-            : existingQuote.quantity;
-
-        const unitPrice = updateData.unitPrice !== undefined
-            ? updateData.unitPrice
-            : existingQuote.unitPrice;
-
-        updateData.totalAmount = quantity * unitPrice;
-
-        // Set sent date when quote is sent
-        if (updateData.status === "Sent") {
+        if (status === "Sent") {
             updateData.sentAt = new Date();
         }
 
         const quote = await Quote.findByIdAndUpdate(
-            id,
+            req.params.id,
             updateData,
-            {
-                new: true,
-                runValidators: true
-            }
+            { new: true, runValidators: true }
         );
-
-        // Update related enquiry status
-        if (updateData.status === "Sent") {
-            await Enquiry.findByIdAndUpdate(
-                quote.enquiryId,
-                { status: "Quotation Sent" }
-            );
-        }
-
-        if (updateData.status === "Accepted") {
-            await Enquiry.findByIdAndUpdate(
-                quote.enquiryId,
-                { status: "Converted" }
-            );
-        }
-
-        if (updateData.status === "Rejected") {
-            await Enquiry.findByIdAndUpdate(
-                quote.enquiryId,
-                { status: "Rejected" }
-            );
-        }
-
-        return res.status(200).json({
-            success: true,
-            message: "Quote updated successfully",
-            quote
-        });
-
-    } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: error.message
-        });
-    }
-};
-
-
-// DELETE QUOTE
-const deleteQuote = async (req, res) => {
-    try {
-        const { id } = req.params;
-
-        if (!id.match(/^[0-9a-fA-F]{24}$/)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid quote ID"
-            });
-        }
-
-        const quote = await Quote.findByIdAndDelete(id);
 
         if (!quote) {
             return res.status(404).json({
                 success: false,
-                message: "Quote not found"
+                message: "Quotation not found"
             });
         }
 
         return res.status(200).json({
             success: true,
-            message: "Quote deleted successfully"
+            message: "Quotation status updated successfully",
+            data: quote
         });
 
     } catch (error) {
@@ -330,6 +219,5 @@ module.exports = {
     addQuote,
     getAllQuotes,
     getQuoteById,
-    updateQuote,
-    deleteQuote
+    updateQuoteStatus
 };

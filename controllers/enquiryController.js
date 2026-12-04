@@ -16,10 +16,10 @@ const addEnquiry = async (req, res) => {
             message
         } = req.body;
 
-        // 1. Validate required fields
         if (!customerName || !customerName.trim()) {
             return res.status(400).json({
                 success: false,
+                status: 400,
                 message: "Customer name is required"
             });
         }
@@ -27,6 +27,7 @@ const addEnquiry = async (req, res) => {
         if (!mobile || !mobile.trim()) {
             return res.status(400).json({
                 success: false,
+                status: 400,
                 message: "Mobile number is required"
             });
         }
@@ -34,6 +35,7 @@ const addEnquiry = async (req, res) => {
         if (!productId || !productId.match(/^[0-9a-fA-F]{24}$/)) {
             return res.status(400).json({
                 success: false,
+                status: 400,
                 message: "Valid product ID is required"
             });
         }
@@ -41,24 +43,22 @@ const addEnquiry = async (req, res) => {
         if (!Number.isFinite(Number(quantity)) || Number(quantity) < 1) {
             return res.status(400).json({
                 success: false,
+                status: 400,
                 message: "Quantity must be at least 1"
             });
         }
 
-        // 2. Check product exists
         const product = await Product.findById(productId);
 
         if (!product) {
             return res.status(404).json({
                 success: false,
+                status: 404,
                 message: "Product not found"
             });
         }
 
-        // 3. Find existing customer by mobile or email
-        const conditions = [
-            { mobile: mobile.trim() }
-        ];
+        const conditions = [{ mobile: mobile.trim() }];
 
         if (email && email.trim()) {
             conditions.push({
@@ -70,7 +70,6 @@ const addEnquiry = async (req, res) => {
             $or: conditions
         });
 
-        // 4. If customer does not exist, create customer
         if (!customer) {
             customer = await Customer.create({
                 customerName: customerName.trim(),
@@ -82,7 +81,6 @@ const addEnquiry = async (req, res) => {
             });
         }
 
-        // 5. Create enquiry
         const enquiry = await Enquiry.create({
             customerId: customer._id,
             productId: product._id,
@@ -92,6 +90,7 @@ const addEnquiry = async (req, res) => {
 
         return res.status(201).json({
             success: true,
+            status: 201,
             message: "Enquiry submitted successfully",
             customer,
             enquiry
@@ -100,6 +99,7 @@ const addEnquiry = async (req, res) => {
     } catch (error) {
         return res.status(500).json({
             success: false,
+            status: 500,
             message: error.message
         });
     }

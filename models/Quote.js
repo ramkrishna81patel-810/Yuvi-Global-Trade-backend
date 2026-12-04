@@ -3,9 +3,9 @@ const mongoose = require("mongoose");
 
 const quoteSchema = new mongoose.Schema(
     {
-        enquiryId: {
+        quoteRequestId: {
             type: mongoose.Schema.Types.ObjectId,
-            ref: "Enquiry",
+            ref: "QuoteRequest",
             required: true
         },
 
@@ -18,7 +18,7 @@ const quoteSchema = new mongoose.Schema(
         productId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Product",
-            required: true
+            default: null
         },
 
         quantity: {
@@ -47,7 +47,8 @@ const quoteSchema = new mongoose.Schema(
         },
 
         validUntil: {
-            type: Date
+            type: Date,
+            default: null
         },
 
         status: {
@@ -73,4 +74,3 @@ const quoteSchema = new mongoose.Schema(
 );
 
 module.exports = mongoose.model("Quote", quoteSchema);
-    
