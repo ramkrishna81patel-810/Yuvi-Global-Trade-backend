@@ -1,15 +1,11 @@
 
 const express = require("express");
+const { addQuoteRequest, getAllQuoteRequests, getQuoteRequestById, updateQuoteRequestStatus } = require("../controllers/quoteRequestController");
+const { verifyAdmin } = require("../middleware/authMiddleware");
 const router = express.Router();
 
-const {
-    addQuoteRequest,
-    getAllQuoteRequests,
-    getQuoteRequestById,
-    updateQuoteRequestStatus
-} = require("../controllers/quoteRequestController");
 
-const { verifyAdmin } = require("../middleware/authMiddleware");
+
 
 // USER
 router.post("/add", addQuoteRequest);
