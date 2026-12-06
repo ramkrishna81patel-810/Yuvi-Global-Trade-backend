@@ -6,7 +6,8 @@ const quoteSchema = new mongoose.Schema(
         quoteRequestId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "QuoteRequest",
-            required: true
+            required: true,
+            unique: true
         },
 
         customerId: {

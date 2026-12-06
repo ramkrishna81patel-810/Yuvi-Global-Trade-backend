@@ -13,6 +13,6 @@ router.post("/add", addQuoteRequest);
 // ADMIN
 router.get("/getall", verifyAdmin, getAllQuoteRequests);
 router.get("/:id", verifyAdmin, getQuoteRequestById);
-router.put("/update/:id", verifyAdmin, updateQuoteRequestStatus);
+router.post("/update/:id", verifyAdmin, updateQuoteRequestStatus);
 
 module.exports = router;

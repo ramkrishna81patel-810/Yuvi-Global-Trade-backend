@@ -5,11 +5,12 @@ const jwt = require("jsonwebtoken");
 const transporter = require("../config/email");
 const crypto = require("crypto");
 
+
 const registerUser = async (req, res) => {
     try {
-        const { name, email, number, password } = req.body;
+        const { name, email, number, password, role } = req.body;
 
-        if (!name || !email || !number || !password) {
+        if (!name || !email || !number || !password || !role) {
             return res.status(400).json({
                 success: false,
                 status: 400,
@@ -17,8 +18,19 @@ const registerUser = async (req, res) => {
             });
         }
 
+        // Validate role
+        if (!["user", "admin"].includes(role)) {
+            return res.status(400).json({
+                success: false,
+                status: 400,
+                message: "Invalid role"
+            });
+        }
+
+        const normalizedEmail = email.toLowerCase().trim();
+
         const existingUser = await User.findOne({
-            email: email.toLowerCase().trim()
+            email: normalizedEmail
         });
 
         if (existingUser) {
@@ -32,10 +44,11 @@ const registerUser = async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, 10);
 
         const newUser = await User.create({
-            name,
-            email: email.toLowerCase().trim(),
-            number,
-            password: hashedPassword
+            name: name.trim(),
+            email: normalizedEmail,
+            number: number.trim(),
+            password: hashedPassword,
+            role
         });
 
         return res.status(201).json({
@@ -46,7 +59,8 @@ const registerUser = async (req, res) => {
                 id: newUser._id,
                 name: newUser.name,
                 email: newUser.email,
-                number: newUser.number
+                number: newUser.number,
+                role: newUser.role
             }
         });
 
@@ -63,6 +77,9 @@ const registerUser = async (req, res) => {
 
 
 
+
+
+
 const loginUser = async (req, res) => {
     try {
         const { email, password } = req.body;
@@ -75,24 +92,28 @@ const loginUser = async (req, res) => {
             });
         }
 
+        const normalizedEmail = email.toLowerCase().trim();
+
+        // Find user
         const user = await User.findOne({
-            email: email.toLowerCase().trim()
+            email: normalizedEmail
         });
 
         if (!user) {
-            return res.status(401).json({
+            return res.status(404).json({
                 success: false,
-                status: 401,
-                message: "Invalid email or password"
+                status: 404,
+                message: "User not found"
             });
         }
 
-        const isPasswordMatch = await bcrypt.compare(
+        // Compare password
+        const isMatch = await bcrypt.compare(
             password,
             user.password
         );
 
-        if (!isPasswordMatch) {
+        if (!isMatch) {
             return res.status(401).json({
                 success: false,
                 status: 401,
@@ -100,14 +121,18 @@ const loginUser = async (req, res) => {
             });
         }
 
+        // Generate JWT token
         const token = jwt.sign(
             {
                 id: user._id,
                 role: user.role
             },
             process.env.JWT_SECRET,
-            { expiresIn: "1d" }
+            {
+                expiresIn: "1d"
+            }
         );
+
         return res.status(200).json({
             success: true,
             status: 200,
@@ -117,7 +142,8 @@ const loginUser = async (req, res) => {
                 id: user._id,
                 name: user.name,
                 email: user.email,
-                number: user.number
+                number: user.number,
+                role: user.role
             }
         });
 
@@ -131,6 +157,10 @@ const loginUser = async (req, res) => {
         });
     }
 };
+
+
+module.exports = { loginUser };
+
 
 
 
@@ -244,10 +274,35 @@ const getAllUsers = async (req, res) => {
 };
 
 
+const deleteAllAdmins = async (req, res) => {
+    try {
+        const result = await User.deleteMany();
+
+        return res.status(200).json({
+            success: true,
+            status: 200,
+            message: "All admin accounts deleted successfully",
+            data: {
+                deletedCount: result.deletedCount
+            }
+        });
+
+    } catch (error) {
+        console.error("Delete Admin Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            status: 500,
+            message: "Internal Server Error"
+        });
+    }
+};
+
 
 module.exports = {
     registerUser,
     loginUser,
     forgotPassword,
-    getAllUsers
+    getAllUsers,
+    deleteAllAdmins
 };

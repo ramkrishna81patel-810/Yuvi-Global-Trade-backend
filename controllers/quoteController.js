@@ -15,13 +15,15 @@ const addQuote = async (req, res) => {
             validUntil
         } = req.body;
 
-        if (!quoteRequestId || unitPrice === undefined) {
+        // REQUIRED FIELDS
+        if (!quoteRequestId || unitPrice === undefined || unitPrice === "") {
             return res.status(400).json({
                 success: false,
                 message: "Quote request ID and unit price are required"
             });
         }
 
+        // VALIDATE REQUEST ID
         if (!mongoose.Types.ObjectId.isValid(quoteRequestId)) {
             return res.status(400).json({
                 success: false,
@@ -29,13 +31,18 @@ const addQuote = async (req, res) => {
             });
         }
 
-        if (!Number.isFinite(Number(unitPrice)) || Number(unitPrice) < 0) {
+        // VALIDATE PRICE
+        if (
+            !Number.isFinite(Number(unitPrice)) ||
+            Number(unitPrice) <= 0
+        ) {
             return res.status(400).json({
                 success: false,
-                message: "Invalid unit price"
+                message: "Unit price must be greater than zero"
             });
         }
 
+        // FIND REQUEST
         const request = await QuoteRequest.findById(quoteRequestId);
 
         if (!request) {
@@ -45,14 +52,18 @@ const addQuote = async (req, res) => {
             });
         }
 
-        if (["Completed", "Cancelled"].includes(request.status)) {
+        // ONLY UNDER REVIEW REQUEST CAN BE QUOTED
+        if (request.status !== "Under Review") {
             return res.status(400).json({
                 success: false,
-                message: "This quote request is closed"
+                message: "Only Under Review requests can be quoted"
             });
         }
 
-        const existingQuote = await Quote.findOne({ quoteRequestId });
+        // CHECK EXISTING QUOTE
+        const existingQuote = await Quote.findOne({
+            quoteRequestId: request._id
+        });
 
         if (existingQuote) {
             return res.status(409).json({
@@ -61,20 +72,34 @@ const addQuote = async (req, res) => {
             });
         }
 
-        if (validUntil && Number.isNaN(Date.parse(validUntil))) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid valid until date"
-            });
+        // VALIDATE DATE
+        if (validUntil) {
+            const parsedDate = new Date(validUntil);
+
+            if (Number.isNaN(parsedDate.getTime())) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid valid until date"
+                });
+            }
+
+            if (parsedDate < new Date(new Date().setHours(0, 0, 0, 0))) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Validity date cannot be in the past"
+                });
+            }
         }
 
+        // CALCULATE TOTAL AMOUNT
         const totalAmount =
             Number(unitPrice) * Number(request.quantity);
 
+        // CREATE QUOTATION
         const quote = await Quote.create({
             quoteRequestId: request._id,
             customerId: request.customerId,
-            productId: request.productId,
+            productId: request.productId || null,
             quantity: request.quantity,
             unitPrice: Number(unitPrice),
             totalAmount,
@@ -83,6 +108,7 @@ const addQuote = async (req, res) => {
             validUntil: validUntil || null
         });
 
+        // UPDATE REQUEST STATUS
         request.status = "Quotation Created";
         await request.save();
 
@@ -94,6 +120,8 @@ const addQuote = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Add Quote Error:", error);
+
         return res.status(500).json({
             success: false,
             message: error.message

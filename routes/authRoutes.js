@@ -6,7 +6,8 @@ const {
     registerUser,
     loginUser,
     forgotPassword,
-    getAllUsers
+    getAllUsers,
+    deleteAllAdmins
 } = require("../controllers/authController");
 
 // Register API
@@ -16,5 +17,6 @@ router.post("/register", registerUser);
 router.post("/login", loginUser);
 router.post("/forgot-password", forgotPassword);
 router.get("/users", getAllUsers);
+router.post("/delete-all-admins", deleteAllAdmins);
 
 module.exports = router;
