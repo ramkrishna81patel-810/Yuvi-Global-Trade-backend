@@ -13,6 +13,7 @@ const enquiryRouter = require("./routes/enquiryRoutes");
 const customerRouter = require("./routes/customerRoutes");
 const quoteRequestRouter = require("./routes/quoteRequestRoutes");
 const quoteRoutes = require("./routes/quoteRoutes");
+const orderRoutes = require("./routes/orderRoutes");
 
 // Middleware
 app.use(cors());
@@ -30,6 +31,7 @@ app.use('/api/enquiry', enquiryRouter)
 app.use('/api/customer', customerRouter)
 app.use("/api/quote-request", quoteRequestRouter);
 app.use("/api/quote", quoteRoutes);
+app.use("/api/order", orderRoutes);
 
 // Home API
 app.get("/", (req, res) => {
