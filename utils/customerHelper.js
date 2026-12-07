@@ -7,20 +7,37 @@ const findOrCreateCustomer = async ({
     email,
     mobile
 }) => {
-    let customer = await Customer.findOne({ mobile });
+    const normalizedMobile = String(mobile).trim();
+    const normalizedEmail = String(email || "").trim().toLowerCase();
 
-    if (!customer && email) {
-        customer = await Customer.findOne({ email });
+    // First search by email, then by mobile
+    let customer = null;
+
+    if (normalizedEmail) {
+        customer = await Customer.findOne({
+            email: normalizedEmail
+        });
     }
 
     if (!customer) {
-        customer = await Customer.create({
-            customerName,
-            companyName: companyName || "",
-            email: email || "",
-            mobile,
-            source: "Website"
+        customer = await Customer.findOne({
+            mobile: normalizedMobile
         });
+    }
+
+    const customerData = {
+        customerName: customerName.trim(),
+        companyName: companyName || "",
+        email: normalizedEmail,
+        mobile: normalizedMobile,
+        source: "Website"
+    };
+
+    if (customer) {
+        Object.assign(customer, customerData);
+        await customer.save();
+    } else {
+        customer = await Customer.create(customerData);
     }
 
     return customer;

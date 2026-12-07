@@ -67,6 +67,18 @@ const quoteSchema = new mongoose.Schema(
         sentAt: {
             type: Date,
             default: null
+        },
+        responseTokenHash: {
+            type: String,
+            default: null
+        },
+        responseTokenExpiresAt: {
+            type: Date,
+            default: null
+        },
+        respondedAt: {
+            type: Date,
+            default: null
         }
     },
     {
